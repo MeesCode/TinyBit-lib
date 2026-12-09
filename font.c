@@ -1,5 +1,4 @@
 #include <stdint.h>
-#include <string.h>
 
 #include "graphics.h"
 #include "memory.h"
@@ -7,13 +6,18 @@
 #include "assets/basic_font.h"
 #include "tinybit.h"
 
-int cursorX = 0;
-int cursorY = 0;
+// remembers last cursor call
+static int setCursorX = 0;
+
+// keeps track of active cursor position
+static int cursorX = 0;
+static int cursorY = 0;
+
 const int fontWidth = 4;
 const int fontHeight = 6;
 uint16_t textColor = 0xFFFF;
 
-char characters[16 * 8] = {
+static char characters[16 * 8] = {
 	'?', '"', '%', '\'', '(', ')', '*', '+', ',', '-', '.', '/', '!',  ' ', ' ', ' ',
 	'0', '1', '2', '3', '4',  '5', '6', '7', '8', '9', ':', ';', '<', '=',  '>', '?',
 	'@', 'a', 'b', 'c',  'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l',  'm', 'n', 'o',
@@ -26,6 +30,7 @@ char characters[16 * 8] = {
 
 // Reset all font state to defaults (called from tinybit_init)
 void font_init() {
+	setCursorX = 0;
 	cursorX = 0;
 	cursorY = 0;
 	textColor = 0xFFFF;
@@ -38,6 +43,7 @@ void font_text_color(uint16_t color) {
 
 // Set the cursor position for text rendering
 void font_cursor(int x, int y) {
+	setCursorX = x;
 	cursorX = x;
 	cursorY = y;
 }
@@ -47,14 +53,12 @@ void font_print(const char* str) {
 	const char* ptr = str;
 	int location = 0;
 
-	int startX = cursorX;
-
 	while (*ptr) {
 
 		// process newline character
 		if (*ptr == '\n') {
 			cursorY += fontHeight;
-			cursorX = startX;
+			cursorX = setCursorX;
 			ptr++;
 			continue;
 		}

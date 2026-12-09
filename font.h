@@ -1,11 +1,7 @@
 #ifndef FONT_H
 #define FONT_H
 
-extern int cursorX;
-extern int cursorY;
-extern uint16_t textColor;
-
-extern char characters[16 * 8];
+#include <stdint.h>
 
 // Font function declarations
 void font_init();
