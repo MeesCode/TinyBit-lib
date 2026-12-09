@@ -237,9 +237,17 @@ int lua_sprite_copy(lua_State* L, TARGET target) {
 //   sprite(sx, sy, sw, sh, tx, ty, tw, th[, rot])    - full source/target region copy
 int lua_sprite(lua_State* L) {
     if (lua_gettop(L) == 3) {
+
         int n = (int)luaL_checknumber(L, 1);
         int targetX = (int)luaL_checknumber(L, 2);
         int targetY = (int)luaL_checknumber(L, 3);
+
+        // invalid sprite number
+        if(n < 1 || n > (TB_SCREEN_WIDTH / 8) * (TB_SCREEN_HEIGHT / 8)){
+            return 0;
+        }
+
+        n--; // the lua api is 1 indexed
 
         // Spritesheet is TB_SCREEN_WIDTH x TB_SCREEN_HEIGHT laid out as 8x8 cells.
         int cells_per_row = TB_SCREEN_WIDTH / 8;
