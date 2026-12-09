@@ -320,22 +320,45 @@ int lua_text(lua_State* L) {
     return 0;
 }
 
-// Lua function: rgba(r, g, b, a) - pack into RGBA4444
+// Split a packed hex value into `count` 8-bit channels, most significant first.
+// e.g. 0xRRGGBBAA with count 4 -> {RR, GG, BB, AA}; 0xRRGGBB with count 3 -> {RR, GG, BB}
+static void unpack_channels(lua_Integer hex, int count, int* out) {
+    for (int i = 0; i < count; i++) {
+        out[i] = (int)((hex >> (8 * (count - 1 - i))) & 0xFF);
+    }
+}
+
+// Lua function: rgba(r, g, b, a) or rgba(0xRRGGBBAA) - pack into RGBA4444
 int lua_rgba(lua_State* L) {
-    int r = (int)luaL_checknumber(L, 1) & 0xFF;
-    int g = (int)luaL_checknumber(L, 2) & 0xFF;
-    int b = (int)luaL_checknumber(L, 3) & 0xFF;
-    int a = (int)luaL_checknumber(L, 4) & 0xFF;
-    lua_pushinteger(L, pack_color(r, g, b, a));
+    int c[4];
+    int nargs = lua_gettop(L);
+
+    if (nargs == 1) {
+        unpack_channels(luaL_checkinteger(L, 1), 4, c);
+    } else if (nargs == 4) {
+        for (int i = 0; i < 4; i++) c[i] = (int)luaL_checknumber(L, i + 1) & 0xFF;
+    } else {
+        return 0;
+    }
+
+    lua_pushinteger(L, pack_color(c[0], c[1], c[2], c[3]));
     return 1;
 }
 
-// Lua function: rgb(r, g, b) - pack into RGBA4444 with alpha=255
+// Lua function: rgb(r, g, b) or rgb(0xRRGGBB) - pack into RGBA4444 with alpha=255
 int lua_rgb(lua_State* L) {
-    int r = (int)luaL_checknumber(L, 1) & 0xFF;
-    int g = (int)luaL_checknumber(L, 2) & 0xFF;
-    int b = (int)luaL_checknumber(L, 3) & 0xFF;
-    lua_pushinteger(L, pack_color(r, g, b, 255));
+    int c[3];
+    int nargs = lua_gettop(L);
+
+    if (nargs == 1) {
+        unpack_channels(luaL_checkinteger(L, 1), 3, c);
+    } else if (nargs == 3) {
+        for (int i = 0; i < 3; i++) c[i] = (int)luaL_checknumber(L, i + 1) & 0xFF;
+    } else {
+        return 0;
+    }
+
+    lua_pushinteger(L, pack_color(c[0], c[1], c[2], 255));
     return 1;
 }
 
@@ -365,12 +388,24 @@ static void hsb_to_rgb(float h, float s, float b, int* r, int* g, int* bl) {
     *bl = (int)((bb + m) * 255.0 + 0.5);
 }
 
-// Lua function: hsba(h, s, b, a) - convert HSB + alpha to RGBA4444
+// Lua function: hsba(h, s, b, a) or hsba(0xHHSSBBAA) - convert HSB + alpha to RGBA4444
 int lua_hsba(lua_State* L) {
-    float h = luaL_checknumber(L, 1);
-    float s = luaL_checknumber(L, 2);
-    float b = luaL_checknumber(L, 3);
-    int a = (int)luaL_checknumber(L, 4) & 0xFF;
+    float h, s, b;
+    int a;
+    int nargs = lua_gettop(L);
+
+    if (nargs == 1) {
+        int c[4];
+        unpack_channels(luaL_checkinteger(L, 1), 4, c);
+        h = c[0]; s = c[1]; b = c[2]; a = c[3];
+    } else if (nargs == 4) {
+        h = luaL_checknumber(L, 1);
+        s = luaL_checknumber(L, 2);
+        b = luaL_checknumber(L, 3);
+        a = (int)luaL_checknumber(L, 4) & 0xFF;
+    } else {
+        return 0;
+    }
 
     int r, g, bl;
     hsb_to_rgb(h, s, b, &r, &g, &bl);
@@ -378,11 +413,22 @@ int lua_hsba(lua_State* L) {
     return 1;
 }
 
-// Lua function: hsb(h, s, b) - convert HSB to RGBA4444 with alpha=255
+// Lua function: hsb(h, s, b) or hsb(0xHHSSBB) - convert HSB to RGBA4444 with alpha=255
 int lua_hsb(lua_State* L) {
-    float h = luaL_checknumber(L, 1);
-    float s = luaL_checknumber(L, 2);
-    float b = luaL_checknumber(L, 3);
+    float h, s, b;
+    int nargs = lua_gettop(L);
+
+    if (nargs == 1) {
+        int c[3];
+        unpack_channels(luaL_checkinteger(L, 1), 3, c);
+        h = c[0]; s = c[1]; b = c[2];
+    } else if (nargs == 3) {
+        h = luaL_checknumber(L, 1);
+        s = luaL_checknumber(L, 2);
+        b = luaL_checknumber(L, 3);
+    } else {
+        return 0;
+    }
 
     int r, g, bl;
     hsb_to_rgb(h, s, b, &r, &g, &bl);
