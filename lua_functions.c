@@ -51,6 +51,32 @@ static int lua_hsb(lua_State* L);
 static int lua_hsba(lua_State* L);
 static int lua_sleep(lua_State* L);
 
+// Named palette exposed to Lua as all-caps globals (RED, DARK_BLUE, ...).
+// Values are plain 8-bit RGB; they are packed like rgb() at registration.
+struct palette_color {
+    const char* name;
+    uint8_t r, g, b;
+};
+
+static const struct palette_color palette_colors[] = {
+    {"BLACK",       0x00, 0x00, 0x00},
+    {"DARK_BLUE",   0x1D, 0x2B, 0x53},
+    {"DARK_PURPLE", 0x7E, 0x25, 0x53},
+    {"DARK_GREEN",  0x00, 0x87, 0x51},
+    {"BROWN",       0xAB, 0x52, 0x36},
+    {"DARK_GREY",   0x5F, 0x57, 0x4F},
+    {"LIGHT_GREY",  0xC2, 0xC3, 0xC7},
+    {"WHITE",       0xFF, 0xF1, 0xE8},
+    {"RED",         0xFF, 0x00, 0x4D},
+    {"ORANGE",      0xFF, 0xA3, 0x00},
+    {"YELLOW",      0xFF, 0xEC, 0x27},
+    {"GREEN",       0x00, 0xE4, 0x36},
+    {"BLUE",        0x29, 0xAD, 0xFF},
+    {"LAVENDER",    0x83, 0x76, 0x9C},
+    {"PINK",        0xFF, 0x77, 0xA8},
+    {"LIGHT_PEACH", 0xFF, 0xCC, 0xAA},
+};
+
 // Initialize Lua state with TinyBit libraries and global variables
 void lua_setup(lua_State* L) {
     
@@ -101,6 +127,13 @@ void lua_setup(lua_State* L) {
 	lua_setglobal(L, "START");
     lua_pushinteger(L, TB_BUTTON_SELECT);
 	lua_setglobal(L, "SELECT");
+
+    // named palette colors, packed the same way rgb(r, g, b) packs them
+    for (size_t i = 0; i < sizeof(palette_colors) / sizeof(palette_colors[0]); i++) {
+        const struct palette_color* c = &palette_colors[i];
+        lua_pushinteger(L, pack_color(c->r, c->g, c->b, 255));
+        lua_setglobal(L, c->name);
+    }
 
     lua_pushcfunction(L, lua_sprite);
     lua_setglobal(L, "sprite");
