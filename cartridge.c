@@ -40,18 +40,22 @@ static void log_line(const char* s) {
     }
 }
 
+// Parse the raw on-disk header bytes into a TinyBitHeader
+static void parse_header(const uint8_t* h, struct TinyBitHeader* out) {
+    out->format_version = read_u16_le(&h[0]);
+    out->flags          = read_u16_le(&h[2]);
+    out->script_size    = read_u32_le(&h[4]);
+    out->checksum       = read_u32_le(&h[8]);
+    memcpy(out->title,   &h[12], TB_HEADER_TITLE_SIZE);
+    memcpy(out->author,  &h[76], TB_HEADER_AUTHOR_SIZE);
+    out->title[TB_HEADER_TITLE_SIZE - 1]   = '\0';
+    out->author[TB_HEADER_AUTHOR_SIZE - 1] = '\0';
+    out->game_version = read_u16_le(&h[140]);
+    out->package_date = read_u32_le(&h[142]);
+}
+
 static void parse_and_log_header(void) {
-    const uint8_t* h = tinybit_memory->header;
-    header.format_version = read_u16_le(&h[0]);
-    header.flags          = read_u16_le(&h[2]);
-    header.script_size    = read_u32_le(&h[4]);
-    header.checksum       = read_u32_le(&h[8]);
-    memcpy(header.title,   &h[12], TB_HEADER_TITLE_SIZE);
-    memcpy(header.author,  &h[76], TB_HEADER_AUTHOR_SIZE);
-    header.title[TB_HEADER_TITLE_SIZE - 1]   = '\0';
-    header.author[TB_HEADER_AUTHOR_SIZE - 1] = '\0';
-    header.game_version = read_u16_le(&h[140]);
-    header.package_date = read_u32_le(&h[142]);
+    parse_header(tinybit_memory->header, &header);
 
     if (!log_func) return;
 
@@ -129,6 +133,41 @@ static void decode_pixel_load_cover(pngle_t *pngle, uint32_t x, uint32_t y, uint
     }
 }
 
+// Header-only decode used by gameinfo(): collects the header bytes into a
+// separate buffer so the running game's memory is left untouched
+static uint8_t info_bytes[TB_HEADER_SIZE];
+static size_t info_index = 0;
+
+static void decode_pixel_load_info(pngle_t *pngle, uint32_t x, uint32_t y, uint32_t w, uint32_t h, uint8_t rgba[4])
+{
+    if (!rgba || info_index >= TB_HEADER_SIZE) {
+        return;
+    }
+
+    info_bytes[info_index++] = (rgba[0] & 0x3) << 6 | (rgba[1] & 0x3) << 4 | (rgba[2] & 0x3) << 2 | (rgba[3] & 0x3) << 0;
+}
+
+// Read the header of the game at `index` without loading it.
+// Returns false if the game doesn't exist or its header couldn't be read.
+static bool cartridge_read_header(int index, struct TinyBitHeader* out) {
+    if (!gameload_func) {
+        return false;
+    }
+
+    info_index = 0;
+    pngle_reset(pngle);
+    pngle_set_draw_callback(pngle, decode_pixel_load_info);
+    gameload_func(index);
+    pngle_set_draw_callback(pngle, decode_pixel_load_game);
+
+    if (info_index < TB_HEADER_SIZE) {
+        return false;
+    }
+
+    parse_header(info_bytes, out);
+    return true;
+}
+
 static int lua_gamecount(lua_State* L) {
     if (!gamecount_func) {
         return lua_error(L);
@@ -159,6 +198,27 @@ static int lua_gamecover(lua_State* L) {
     pngle_set_draw_callback(pngle, decode_pixel_load_game);
 
     return 0;
+}
+
+// gameinfo(index) -> title, author (or nil if the game can't be read)
+// Decodes the whole cartridge image, so call it once per game rather than every frame.
+static int lua_gameinfo(lua_State* L) {
+    if (lua_gettop(L) != 1) {
+        lua_pushstring(L, "Expected 1 argument");
+        return lua_error(L);
+    }
+
+    int index = luaL_checkinteger(L, 1);
+
+    struct TinyBitHeader info;
+    if (!cartridge_read_header(index, &info)) {
+        lua_pushnil(L);
+        return 1;
+    }
+
+    lua_pushstring(L, info.title);
+    lua_pushstring(L, info.author);
+    return 2;
 }
 
 static int lua_gameload(lua_State* L) {
@@ -227,6 +287,8 @@ void cartridge_register_lua(lua_State* L) {
     lua_setglobal(L, "gamecount");
     lua_pushcfunction(L, lua_gamecover);
     lua_setglobal(L, "gamecover");
+    lua_pushcfunction(L, lua_gameinfo);
+    lua_setglobal(L, "gameinfo");
     lua_pushcfunction(L, lua_gameload);
     lua_setglobal(L, "gameload");
 }
