@@ -9,6 +9,13 @@
 
 bool prev_button_state[TB_BUTTON_COUNT] = {0};
 
+// act as if all button were previously pressed so btnp calls don't active first frame
+void set_initial_button_state(){
+	for(int i = 0; i < TB_BUTTON_COUNT; i++){
+        prev_button_state[i] = true;
+    }
+}
+
 // Check if a button is currently being pressed
 bool button_down(enum TinyBitButton b){
 	return tinybit_memory->button_input[b];

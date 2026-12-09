@@ -109,6 +109,8 @@ bool tinybit_start(){
     const char* script = (const char*)tinybit_memory->script;
     size_t script_len = strlen(script);
 
+    set_initial_button_state();
+
     if (luaL_loadbuffer(L, script, script_len, "=script") != LUA_OK) {
         // Compile error — no Lua stack yet, so no traceback.
         emit_lua_error(L, /*with_trace=*/0);
