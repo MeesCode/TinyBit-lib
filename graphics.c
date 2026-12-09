@@ -203,45 +203,28 @@ void draw_sprite_rotated(int sourceX, int sourceY, int sourceW, int sourceH, int
 
 // Draw a rectangle with optional stroke and fill
 void draw_rect(int x, int y, int w, int h) {
-    int clipX = x < 0 ? 0 : x;
-    int clipY = y < 0 ? 0 : y;
-    int clipW = (x + w > TB_SCREEN_WIDTH) ? TB_SCREEN_WIDTH - x : w;
-    int clipH = (y + h > TB_SCREEN_HEIGHT) ? TB_SCREEN_HEIGHT - y : h;
+    if (w <= 0 || h <= 0) return;
 
-    if (clipX >= TB_SCREEN_WIDTH || clipY >= TB_SCREEN_HEIGHT || clipW <= 0 || clipH <= 0) return;
+    // visible region in screen space
+    int x0 = x < 0 ? 0 : x;
+    int y0 = y < 0 ? 0 : y;
+    int x1 = (x + w > TB_SCREEN_WIDTH) ? TB_SCREEN_WIDTH : x + w;
+    int y1 = (y + h > TB_SCREEN_HEIGHT) ? TB_SCREEN_HEIGHT : y + h;
+
+    if (x0 >= x1 || y0 >= y1) return;
 
     uint16_t* display = tinybit_memory->display;
 
-    if (strokeWidth > 0) {
-        for (int i = 0; i < strokeWidth && i < clipH; i++) {
-            for (int j = 0; j < clipW; j++) {
-                blend(&display[(clipY + i) * TB_SCREEN_WIDTH + clipX + j], strokeColor);
-                if (clipH - 1 - i != i) {
-                    blend(&display[(clipY + clipH - 1 - i) * TB_SCREEN_WIDTH + clipX + j], strokeColor);
-                }
-            }
-        }
+    // stroke/fill is decided by position within the unclipped rect, so the
+    // border stays on the real edges and is simply cut off at the screen edge
+    for (int py = y0; py < y1; py++) {
+        int ly = py - y;
+        bool strokeRow = ly < strokeWidth || ly >= h - strokeWidth;
 
-        for (int j = strokeWidth; j < clipH - strokeWidth; j++) {
-            for (int i = 0; i < strokeWidth && i < clipW; i++) {
-                blend(&display[(clipY + j) * TB_SCREEN_WIDTH + clipX + i], strokeColor);
-                if (clipW - 1 - i != i) {
-                    blend(&display[(clipY + j) * TB_SCREEN_WIDTH + clipX + clipW - 1 - i], strokeColor);
-                }
-            }
-        }
-    }
-
-    int fillStartX = strokeWidth;
-    int fillStartY = strokeWidth;
-    int fillW = clipW - 2 * strokeWidth;
-    int fillH = clipH - 2 * strokeWidth;
-
-    if (fillW > 0 && fillH > 0) {
-        for (int j = 0; j < fillH; j++) {
-            for (int i = 0; i < fillW; i++) {
-                blend(&display[(clipY + fillStartY + j) * TB_SCREEN_WIDTH + clipX + fillStartX + i], fillColor);
-            }
+        for (int px = x0; px < x1; px++) {
+            int lx = px - x;
+            bool stroke = strokeRow || lx < strokeWidth || lx >= w - strokeWidth;
+            blend(&display[py * TB_SCREEN_WIDTH + px], stroke ? strokeColor : fillColor);
         }
     }
 }
