@@ -91,6 +91,11 @@ void blend(uint16_t* dst, uint16_t fg) {
 
 // Generate random integer within specified range
 int random_range(int min, int max) {
+    if(min > max){
+        int temp = min;
+        min = max;
+        max = temp;
+    }
     return min + rand() / (RAND_MAX / (max - min + 1) + 1);
 }
 
