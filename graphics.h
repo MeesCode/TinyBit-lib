@@ -15,9 +15,7 @@ typedef enum {
 
 // Pixel format: uint16_t where low byte = RRRRGGGG, high byte = BBBBAAAA
 extern uint16_t fillColor;
-extern uint16_t strokeColor;
 
-extern int strokeWidth;
 
 // Pack RGBA components (8-bit each, upper 4 bits used) into a RGBA4444 pixel
 static inline uint16_t pack_color(int r, int g, int b, int a) {

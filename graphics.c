@@ -10,8 +10,8 @@
 #include "tinybit.h"
 
 uint16_t fillColor = 0;
-uint16_t strokeColor = 0;
-int strokeWidth = 0;
+static uint16_t strokeColor = 0;
+static int strokeWidth = 0;
 
 #define MAX_POLYGON_POINTS 32
 typedef struct {
@@ -42,7 +42,7 @@ void graphics_init() {
 }
 
 // Fast sine approximation using lookup table
-int fast_sin(int angle) {
+static int fast_sin(int angle) {
     angle = angle % 360;
     if (angle < 0) angle += 360;
 
@@ -53,7 +53,7 @@ int fast_sin(int angle) {
 }
 
 // Fast cosine approximation using sine lookup table
-int fast_cos(int angle) {
+static int fast_cos(int angle) {
     return fast_sin(angle + 90);
 }
 

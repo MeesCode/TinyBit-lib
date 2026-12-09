@@ -1,7 +1,7 @@
 #ifndef LUA_SCRIPTS_H
 #define LUA_SCRIPTS_H
 
-const char* launcher =
+static const char* launcher =
     "colors = {}\n"
     "x = 0\n"
     "dx = 0.1\n"
@@ -87,7 +87,7 @@ const char* launcher =
     "end\n";
 
 
-const char* error_screen =
+static const char* error_screen =
     "function _draw()\n"
     "   text(rgb(255, 255, 255))\n"
     "   fill(rgba(0, 0, 0, 255))\n"

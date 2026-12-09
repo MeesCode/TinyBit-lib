@@ -7,7 +7,7 @@
 #include "tinybit.h"
 #include "memory.h"
 
-bool prev_button_state[TB_BUTTON_COUNT] = {0};
+static bool prev_button_state[TB_BUTTON_COUNT] = {0};
 
 // act as if all button were previously pressed so btnp calls don't active first frame
 void set_initial_button_state(){
@@ -17,7 +17,7 @@ void set_initial_button_state(){
 }
 
 // Check if a button is currently being pressed
-bool button_down(enum TinyBitButton b){
+static bool button_down(enum TinyBitButton b){
 	return tinybit_memory->button_input[b];
 }
 

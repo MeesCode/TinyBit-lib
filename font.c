@@ -13,11 +13,11 @@ static int setCursorX = 0;
 static int cursorX = 0;
 static int cursorY = 0;
 
-const int fontWidth = 4;
-const int fontHeight = 6;
-uint16_t textColor = 0xFFFF;
+static const int fontWidth = 4;
+static const int fontHeight = 6;
+static uint16_t textColor = 0xFFFF;
 
-static char characters[16 * 8] = {
+static const char characters[16 * 8] = {
 	'?', '"', '%', '\'', '(', ')', '*', '+', ',', '-', '.', '/', '!',  ' ', ' ', ' ',
 	'0', '1', '2', '3', '4',  '5', '6', '7', '8', '9', ':', ';', '<', '=',  '>', '?',
 	'@', 'a', 'b', 'c',  'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l',  'm', 'n', 'o',

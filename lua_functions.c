@@ -13,9 +13,43 @@
 #include "audio.h"
 #include "tinybit.h"
 
-char log_buffer[256];
+static char log_buffer[256];
 void (*log_func)(const char*);
 long frame_time = 0;
+
+// Lua bindings (registered in lua_setup, defined below)
+static int lua_log(lua_State* L);
+static int lua_sprite(lua_State* L);
+static int lua_copy_disp(lua_State* L);
+static int lua_millis(lua_State* L);
+static int lua_random(lua_State* L);
+static int lua_stroke(lua_State* L);
+static int lua_fill(lua_State* L);
+static int lua_rect(lua_State* L);
+static int lua_line(lua_State* L);
+static int lua_oval(lua_State* L);
+static int lua_pset(lua_State* L);
+static int lua_pget(lua_State* L);
+static int lua_btn(lua_State* L);
+static int lua_btnp(lua_State* L);
+static int lua_mycopy(lua_State* L);
+static int lua_cls(lua_State* L);
+static int lua_peek(lua_State* L);
+static int lua_poke(lua_State* L);
+static int lua_cursor(lua_State* L);
+static int lua_print(lua_State* L);
+static int lua_text(lua_State* L);
+static int lua_poly_add(lua_State* L);
+static int lua_poly_clear(lua_State* L);
+static int lua_poly(lua_State* L);
+static int lua_music(lua_State* L);
+static int lua_sfx(lua_State* L);
+static int lua_sfx_active(lua_State* L);
+static int lua_rgba(lua_State* L);
+static int lua_rgb(lua_State* L);
+static int lua_hsb(lua_State* L);
+static int lua_hsba(lua_State* L);
+static int lua_sleep(lua_State* L);
 
 // Initialize Lua state with TinyBit libraries and global variables
 void lua_setup(lua_State* L) {
@@ -135,7 +169,7 @@ void lua_setup(lua_State* L) {
 }
 
 // Lua function to log messages to the console
-int lua_log(lua_State* L) {
+static int lua_log(lua_State* L) {
 
     if (log_func == NULL) {
         return 0; // No log function set
@@ -191,7 +225,7 @@ int lua_log(lua_State* L) {
 }
 
 // Lua function to draw a line between two points
-int lua_line(lua_State* L) {
+static int lua_line(lua_State* L) {
     if (lua_gettop(L) != 4) {
         return 0;
     }
@@ -205,7 +239,7 @@ int lua_line(lua_State* L) {
     return 0;
 }
 
-int lua_sprite_copy(lua_State* L, TARGET target) {
+static int lua_sprite_copy(lua_State* L, TARGET target) {
     if (lua_gettop(L) != 8 && lua_gettop(L) != 9) {
         return 0;
     }
@@ -235,7 +269,7 @@ int lua_sprite_copy(lua_State* L, TARGET target) {
 // Two call forms:
 //   sprite(n, x, y)                                  - draw the n-th 8x8 cell at (x, y)
 //   sprite(sx, sy, sw, sh, tx, ty, tw, th[, rot])    - full source/target region copy
-int lua_sprite(lua_State* L) {
+static int lua_sprite(lua_State* L) {
     if (lua_gettop(L) == 3) {
 
         int n = (int)luaL_checknumber(L, 1);
@@ -260,19 +294,19 @@ int lua_sprite(lua_State* L) {
     return lua_sprite_copy(L, TARGET_SPRITESHEET);
 }
 
-int lua_copy_disp(lua_State* L) {
+static int lua_copy_disp(lua_State* L) {
     return lua_sprite_copy(L, TARGET_DISPLAY);
 }
 
 // Lua function to get current frame time in milliseconds
-int lua_millis(lua_State* L) {
+static int lua_millis(lua_State* L) {
     lua_Integer m = frame_time;
     lua_pushinteger(L, m);
     return 1;
 }
 
 // Lua function to generate random number within range
-int lua_random(lua_State* L) {
+static int lua_random(lua_State* L) {
     if (lua_gettop(L) != 2) {
         return 0;
     }
@@ -286,7 +320,7 @@ int lua_random(lua_State* L) {
 }
 
 // Lua function: stroke(width, color) - set stroke width and color
-int lua_stroke(lua_State* L) {
+static int lua_stroke(lua_State* L) {
     if (lua_gettop(L) != 2) {
         return 0;
     }
@@ -299,7 +333,7 @@ int lua_stroke(lua_State* L) {
 }
 
 // Lua function: fill(color) - set fill color
-int lua_fill(lua_State* L) {
+static int lua_fill(lua_State* L) {
     if (lua_gettop(L) != 1) {
         return 0;
     }
@@ -310,7 +344,7 @@ int lua_fill(lua_State* L) {
 }
 
 // Lua function: text(color) - set text color
-int lua_text(lua_State* L) {
+static int lua_text(lua_State* L) {
     if (lua_gettop(L) != 1) {
         return 0;
     }
@@ -329,7 +363,7 @@ static void unpack_channels(lua_Integer hex, int count, int* out) {
 }
 
 // Lua function: rgba(r, g, b, a) or rgba(0xRRGGBBAA) - pack into RGBA4444
-int lua_rgba(lua_State* L) {
+static int lua_rgba(lua_State* L) {
     int c[4];
     int nargs = lua_gettop(L);
 
@@ -346,7 +380,7 @@ int lua_rgba(lua_State* L) {
 }
 
 // Lua function: rgb(r, g, b) or rgb(0xRRGGBB) - pack into RGBA4444 with alpha=255
-int lua_rgb(lua_State* L) {
+static int lua_rgb(lua_State* L) {
     int c[3];
     int nargs = lua_gettop(L);
 
@@ -389,7 +423,7 @@ static void hsb_to_rgb(float h, float s, float b, int* r, int* g, int* bl) {
 }
 
 // Lua function: hsba(h, s, b, a) or hsba(0xHHSSBBAA) - convert HSB + alpha to RGBA4444
-int lua_hsba(lua_State* L) {
+static int lua_hsba(lua_State* L) {
     float h, s, b;
     int a;
     int nargs = lua_gettop(L);
@@ -414,7 +448,7 @@ int lua_hsba(lua_State* L) {
 }
 
 // Lua function: hsb(h, s, b) or hsb(0xHHSSBB) - convert HSB to RGBA4444 with alpha=255
-int lua_hsb(lua_State* L) {
+static int lua_hsb(lua_State* L) {
     float h, s, b;
     int nargs = lua_gettop(L);
 
@@ -437,7 +471,7 @@ int lua_hsb(lua_State* L) {
 }
 
 // Lua function: pset(x, y, color) - set a pixel to a specific color
-int lua_pset(lua_State* L) {
+static int lua_pset(lua_State* L) {
     if (lua_gettop(L) != 3) {
         return 0;
     }
@@ -451,7 +485,7 @@ int lua_pset(lua_State* L) {
 }
 
 // Lua function: pget(x, y) - get the color of a pixel as RGBA4444
-int lua_pget(lua_State* L) {
+static int lua_pget(lua_State* L) {
     if (lua_gettop(L) != 2) {
         return 0;
     }
@@ -465,7 +499,7 @@ int lua_pget(lua_State* L) {
 }
 
 // Lua function to draw a rectangle
-int lua_rect(lua_State* L) {
+static int lua_rect(lua_State* L) {
     if (lua_gettop(L) != 4) {
         return 0;
     }
@@ -480,7 +514,7 @@ int lua_rect(lua_State* L) {
 }
 
 // Lua function to draw an oval
-int lua_oval(lua_State* L) {
+static int lua_oval(lua_State* L) {
     if (lua_gettop(L) != 4) {
         return 0;
     }
@@ -495,7 +529,7 @@ int lua_oval(lua_State* L) {
 }
 
 // Lua function to add a point to polygon vertex list
-int lua_poly_add(lua_State* L) {
+static int lua_poly_add(lua_State* L) {
     if (lua_gettop(L) != 2) {
         return 0;
     }
@@ -508,39 +542,39 @@ int lua_poly_add(lua_State* L) {
 }
 
 // Lua function to clear polygon vertex list
-int lua_poly_clear(lua_State* L) {
+static int lua_poly_clear(lua_State* L) {
     poly_clear();
     return 0;
 }
 
 // Lua function to draw the current polygon
-int lua_poly(lua_State* L) {
+static int lua_poly(lua_State* L) {
     draw_polygon();
     return 0;
 }
 
 // Lua function to check if button is currently pressed
-int lua_btn(lua_State* L) {
+static int lua_btn(lua_State* L) {
     enum TinyBitButton btn = luaL_checkinteger(L, 1);
     lua_pushboolean(L, input_btn(btn));
     return 1;
 }
 
 // Lua function to check if button was just pressed this frame
-int lua_btnp(lua_State* L) {
+static int lua_btnp(lua_State* L) {
     enum TinyBitButton btn = luaL_checkinteger(L, 1);
     lua_pushboolean(L, input_btnp(btn));
     return 1;
 }
 
 // Lua function to clear the display
-int lua_cls(lua_State* L) {
+static int lua_cls(lua_State* L) {
     draw_cls();
     return 0;
 }
 
 // Lua function to copy memory between addresses
-int lua_mycopy(lua_State* L) {
+static int lua_mycopy(lua_State* L) {
     if (lua_gettop(L) != 3) {
         return 0;
     }
@@ -554,7 +588,7 @@ int lua_mycopy(lua_State* L) {
 }
 
 // Lua function to read a byte from memory
-int lua_peek(lua_State* L) {
+static int lua_peek(lua_State* L) {
     if (lua_gettop(L) != 1) {
         return 0;
     }
@@ -566,7 +600,7 @@ int lua_peek(lua_State* L) {
 }
 
 // Lua function to write a byte to memory
-int lua_poke(lua_State* L) {
+static int lua_poke(lua_State* L) {
     if (lua_gettop(L) != 2) {
         return 0;
     }
@@ -579,7 +613,7 @@ int lua_poke(lua_State* L) {
 }
 
 // Lua function to set text cursor position
-int lua_cursor(lua_State* L) {
+static int lua_cursor(lua_State* L) {
     if (lua_gettop(L) != 2) {
         return 0;
     }
@@ -592,7 +626,7 @@ int lua_cursor(lua_State* L) {
 }
 
 // Lua function to print text at cursor position
-int lua_print(lua_State* L) {
+static int lua_print(lua_State* L) {
 
     if (lua_gettop(L) != 1) {
         return 0;
@@ -605,7 +639,7 @@ int lua_print(lua_State* L) {
 }
 
 // Lua function to play a music track
-int lua_music(lua_State* L) {
+static int lua_music(lua_State* L) {
 
     if (lua_gettop(L) != 1) {
         return 0;
@@ -618,7 +652,7 @@ int lua_music(lua_State* L) {
 }
 
 // Lua function to play a short sfx
-int lua_sfx(lua_State* L) {
+static int lua_sfx(lua_State* L) {
 
     if (lua_gettop(L) != 1) {
         return 0;
@@ -630,12 +664,12 @@ int lua_sfx(lua_State* L) {
     return 0;
 }
 
-int lua_sfx_active(lua_State* L) {
+static int lua_sfx_active(lua_State* L) {
     lua_pushboolean(L, is_channel_active(1));
     return 1;
 }
 
-int lua_sleep(lua_State* L) {
+static int lua_sleep(lua_State* L) {
     int ms = luaL_checkinteger(L, 1);
     tinybit_sleep(ms);
     return 0;
