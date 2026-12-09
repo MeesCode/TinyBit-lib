@@ -626,15 +626,24 @@ static int lua_cursor(lua_State* L) {
 }
 
 // Lua function to print text at cursor position
+// Like log, accepts any number of arguments: strings and numbers are printed
+// separated by a single space, anything else is skipped. No trailing space or
+// newline is added, so consecutive print calls continue on the same line.
 static int lua_print(lua_State* L) {
+    int nargs = lua_gettop(L);
+    int printed = 0;
 
-    if (lua_gettop(L) != 1) {
-        return 0;
+    for (int i = 1; i <= nargs; i++) {
+        if (!lua_isstring(L, i)) {
+            continue;
+        }
+        if (printed) {
+            font_print(" ");
+        }
+        font_print(lua_tostring(L, i));
+        printed = 1;
     }
 
-    const char* str = luaL_checkstring(L, 1);
-
-    font_print(str);
     return 0;
 }
 
