@@ -118,26 +118,32 @@ void draw_sprite(int sourceX, int sourceY, int sourceW, int sourceH, int targetX
     int scale_x_fixed_point = (sourceW << 16) / targetW;
     int scale_y_fixed_point = (sourceH << 16) / targetH;
 
-    uint16_t* dst = tinybit_memory->display + (targetY + clipStartY) * TB_SCREEN_WIDTH + targetX + clipStartX;
+    // When copying display -> display the source and target can overlap. Like
+    // memmove, walk the target backwards along an axis where it lies after the
+    // source, so every source pixel is read before it gets overwritten. Exact
+    // for unscaled copies (e.g. scrolling / slide transitions) and needs no
+    // scratch buffer.
+    bool reverseY = target == TARGET_DISPLAY && targetY > sourceY;
+    bool reverseX = target == TARGET_DISPLAY && targetX > sourceX;
 
-    for (int y = clipStartY; y < clipEndY; ++y) {
+    for (int iy = clipStartY; iy < clipEndY; ++iy) {
+        int y = reverseY ? clipEndY - 1 - (iy - clipStartY) : iy;
         int sourcePixelY = sourceY + ((y * scale_y_fixed_point) >> 16);
 
         if (sourcePixelY < 0 || sourcePixelY >= TB_SCREEN_HEIGHT) {
-            dst += TB_SCREEN_WIDTH;
             continue;
         }
 
         uint16_t* src_row = src_buf + sourcePixelY * TB_SCREEN_WIDTH;
+        uint16_t* dst_row = tinybit_memory->display + (targetY + y) * TB_SCREEN_WIDTH + targetX;
 
-        for (int x = clipStartX; x < clipEndX; ++x) {
+        for (int ix = clipStartX; ix < clipEndX; ++ix) {
+            int x = reverseX ? clipEndX - 1 - (ix - clipStartX) : ix;
             int sourcePixelX = sourceX + ((x * scale_x_fixed_point) >> 16);
             if (sourcePixelX >= 0 && sourcePixelX < TB_SCREEN_WIDTH) {
-                blend(dst, src_row[sourcePixelX]);
+                blend(&dst_row[x], src_row[sourcePixelX]);
             }
-            dst++;
         }
-        dst += TB_SCREEN_WIDTH - (clipEndX - clipStartX);
     }
 }
 
