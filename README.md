@@ -166,6 +166,8 @@ Games access TinyBit features through Lua functions:
 - `rgba(r, g, b, a)` - Create color from RGBA components (0-255)
 - `rgb(r, g, b)` - Create color from RGB components (alpha = 255)
 - `hsb(h, s, b)` - Create color from HSB components (0-255)
+- `BLACK`, `DARK_BLUE`, ... `LIGHT_PEACH` - The 16 palette colors as constants
+- `TRANSPARENT` - Fully transparent color: nothing is drawn
 - `hsba(h, s, b, a)` - Create color from HSBA components (0-255)
 
 ### Text

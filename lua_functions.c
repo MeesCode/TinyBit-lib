@@ -132,6 +132,8 @@ void lua_setup(lua_State* L) {
         lua_pushinteger(L, pack_color(c->r, c->g, c->b, 255));
         lua_setglobal(L, c->name);
     }
+    lua_pushinteger(L, pack_color(0, 0, 0, 0));
+    lua_setglobal(L, "TRANSPARENT");
 
     lua_pushcfunction(L, lua_sprite);
     lua_setglobal(L, "sprite");
