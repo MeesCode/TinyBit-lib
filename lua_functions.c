@@ -44,6 +44,7 @@ static int lua_music(lua_State* L);
 static int lua_sfx(lua_State* L);
 static int lua_sfx_active(lua_State* L);
 static int lua_rgba(lua_State* L);
+static int lua_alpha(lua_State* L);
 static int lua_rgb(lua_State* L);
 static int lua_hsb(lua_State* L);
 static int lua_hsba(lua_State* L);
@@ -187,6 +188,8 @@ void lua_setup(lua_State* L) {
     lua_setglobal(L, "pget");
     lua_pushcfunction(L, lua_rgba);
     lua_setglobal(L, "rgba");
+    lua_pushcfunction(L, lua_alpha);
+    lua_setglobal(L, "alpha");
     lua_pushcfunction(L, lua_rgb);
     lua_setglobal(L, "rgb");
     lua_pushcfunction(L, lua_hsb);
@@ -422,6 +425,18 @@ static int lua_rgb(lua_State* L) {
     }
 
     lua_pushinteger(L, pack_color(c[0], c[1], c[2], 255));
+    return 1;
+}
+
+// Lua function: alpha(color, a) - the same color with its alpha replaced (0-255)
+// e.g. alpha(RED, 128) for a half-transparent palette red
+static int lua_alpha(lua_State* L) {
+    uint16_t color = (uint16_t)luaL_checkinteger(L, 1);
+    int a = (int)luaL_checknumber(L, 2);
+    a = a < 0 ? 0 : (a > 255 ? 255 : a);
+
+    // RGBA4444: alpha is the low nibble of the high byte (bits 8-11)
+    lua_pushinteger(L, (color & 0xF0FF) | ((a >> 4) << 8));
     return 1;
 }
 
