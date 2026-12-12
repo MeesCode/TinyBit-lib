@@ -224,6 +224,7 @@ void draw_rect(int x, int y, int w, int h) {
     if (x0 >= x1 || y0 >= y1) return;
 
     uint16_t* display = tinybit_memory->display;
+    int fillVisible = (fillColor & 0x0F00) != 0;
 
     // stroke/fill is decided by position within the unclipped rect, so the
     // border stays on the real edges and is simply cut off at the screen edge
@@ -234,6 +235,11 @@ void draw_rect(int x, int y, int w, int h) {
         for (int px = x0; px < x1; px++) {
             int lx = px - x;
             bool stroke = strokeRow || lx < strokeWidth || lx >= w - strokeWidth;
+            if (!stroke && !fillVisible) {
+                // transparent fill: jump over the inside to the right border
+                px = x + w - strokeWidth - 1;
+                continue;
+            }
             blend(&display[py * TB_SCREEN_WIDTH + px], stroke ? strokeColor : fillColor);
         }
     }
@@ -250,6 +256,11 @@ void draw_oval(int x, int y, int w, int h) {
     int strokeRy = ry - strokeWidth;
     int strokeRx2 = strokeRx * strokeRx;
     int strokeRy2 = strokeRy * strokeRy;
+
+    // a transparent fill draws nothing; without a stroke ring that's the whole oval
+    int fillVisible = (fillColor & 0x0F00) != 0;
+    int hasRing = strokeWidth > 0 && strokeRx > 0 && strokeRy > 0;
+    if (!fillVisible && !hasRing) return;
 
     uint16_t* display = tinybit_memory->display;
 
@@ -269,13 +280,18 @@ void draw_oval(int x, int y, int w, int h) {
             int outer_test = dx2 * ry2 + dy2 * rx2;
 
             if (outer_test <= rx2 * ry2) {
-                if (strokeWidth > 0 && strokeRx > 0 && strokeRy > 0) {
+                if (hasRing) {
                     int inner_test = dx2 * strokeRy2 + dy2 * strokeRx2;
                     if (inner_test > strokeRx2 * strokeRy2) {
                         blend(&display[py * TB_SCREEN_WIDTH + px], strokeColor);
                     }
-                    else {
+                    else if (fillVisible) {
                         blend(&display[py * TB_SCREEN_WIDTH + px], fillColor);
+                    }
+                    else if (dx < 0) {
+                        // transparent fill: the inside of a row is symmetric around
+                        // the center, so jump to its mirrored right end
+                        i = 2 * rx - i;
                     }
                 }
                 else {
@@ -409,7 +425,10 @@ void draw_polygon() {
     minY = minY < 0 ? 0 : minY;
     maxY = maxY >= TB_SCREEN_HEIGHT ? TB_SCREEN_HEIGHT - 1 : maxY;
 
-    for (int y = minY; y <= maxY; y++) {
+    // A fully transparent fill draws nothing: skip the scanline pass and only stroke
+    int fillVisible = (fillColor & 0x0F00) != 0;
+
+    for (int y = minY; fillVisible && y <= maxY; y++) {
         int intersections[MAX_POLYGON_POINTS];
         int intersectionCount = 0;
 
