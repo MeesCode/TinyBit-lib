@@ -39,8 +39,6 @@ static int lua_poke(lua_State* L);
 static int lua_cursor(lua_State* L);
 static int lua_print(lua_State* L);
 static int lua_text(lua_State* L);
-static int lua_poly_add(lua_State* L);
-static int lua_poly_clear(lua_State* L);
 static int lua_poly(lua_State* L);
 static int lua_music(lua_State* L);
 static int lua_sfx(lua_State* L);
@@ -173,12 +171,8 @@ void lua_setup(lua_State* L) {
     lua_setglobal(L, "text");
     lua_pushcfunction(L, lua_log);
     lua_setglobal(L, "log");
-    lua_pushcfunction(L, lua_poly_add);
-    lua_setglobal(L, "poly_add");
-    lua_pushcfunction(L, lua_poly_clear);
-    lua_setglobal(L, "poly_clear");
     lua_pushcfunction(L, lua_poly);
-    lua_setglobal(L, "draw_polygon");
+    lua_setglobal(L, "poly");
     lua_pushcfunction(L, lua_music);
     lua_setglobal(L, "music");
     lua_pushcfunction(L, lua_sfx);
@@ -561,27 +555,23 @@ static int lua_oval(lua_State* L) {
     return 0;
 }
 
-// Lua function to add a point to polygon vertex list
-static int lua_poly_add(lua_State* L) {
-    if (lua_gettop(L) != 2) {
-        return 0;
+// Lua function to draw a polygon: poly(x1, y1, x2, y2, x3, y3, ...)
+// Fill and stroke apply like rect/oval. Up to MAX_POLYGON_POINTS points; the
+// vertices go into the engine's fixed buffer, so nothing is allocated.
+static int lua_poly(lua_State* L) {
+    int nargs = lua_gettop(L);
+
+    if (nargs % 2 != 0) {
+        return luaL_error(L, "poly: expected x, y pairs, got %d values", nargs);
+    }
+    if (nargs / 2 > MAX_POLYGON_POINTS) {
+        return luaL_error(L, "poly: at most %d points, got %d", MAX_POLYGON_POINTS, nargs / 2);
     }
 
-    int x = (int)luaL_checknumber(L, 1);
-    int y = (int)luaL_checknumber(L, 2);
-
-    poly_add(x, y);
-    return 0;
-}
-
-// Lua function to clear polygon vertex list
-static int lua_poly_clear(lua_State* L) {
     poly_clear();
-    return 0;
-}
-
-// Lua function to draw the current polygon
-static int lua_poly(lua_State* L) {
+    for (int i = 1; i < nargs; i += 2) {
+        poly_add((int)luaL_checknumber(L, i), (int)luaL_checknumber(L, i + 1));
+    }
     draw_polygon();
     return 0;
 }

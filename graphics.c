@@ -13,7 +13,6 @@ uint16_t fillColor = 0;
 static uint16_t strokeColor = 0;
 static int strokeWidth = 0;
 
-#define MAX_POLYGON_POINTS 32
 typedef struct {
     int x, y;
 } Point;

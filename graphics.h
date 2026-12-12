@@ -38,6 +38,7 @@ void pset(int x, int y, uint16_t color);
 uint16_t pget(int x, int y);
 void draw_line(int x1, int y1, int x2, int y2);
 void draw_cls();
+#define MAX_POLYGON_POINTS 32
 void poly_add(int x, int y);
 void poly_clear();
 void draw_polygon();

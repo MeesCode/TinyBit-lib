@@ -157,9 +157,7 @@ Games access TinyBit features through Lua functions:
 - `rect(x, y, w, h)` - Draw rectangle
 - `oval(x, y, w, h)` - Draw oval
 - `line(x1, y1, x2, y2)` - Draw line
-- `poly_add(x, y)` - Add vertex to polygon
-- `poly_clear()` - Clear polygon vertices
-- `draw_polygon()` - Draw the current polygon
+- `poly(x1, y1, x2, y2, x3, y3, ...)` - Draw polygon (up to 32 points)
 
 ### Colors and Styles
 - `fill(color)` - Set fill color (RGBA8888 packed value)
