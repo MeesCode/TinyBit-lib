@@ -246,11 +246,6 @@ void process_audio() {
                         }
                     }
 
-                    // Normalize by chord size to prevent clipping
-                    if (note->chord_size > 1) {
-                        sample /= note->chord_size;
-                    }
-
                     tinybit_memory->audio_buffer[i] += (int16_t)(sample * gain);
                 }
 
