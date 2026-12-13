@@ -122,7 +122,7 @@
 /*
 @@ LUA_32BITS enables Lua with 32-bit integers and 32-bit floats.
 */
-#define LUA_32BITS	0
+#define LUA_32BITS	1	/* TinyBit: 32-bit ints and floats (single-precision FPU on the RP2350) */
 
 
 /*
