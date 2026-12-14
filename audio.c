@@ -14,6 +14,7 @@
 #include "tinybit.h"
 #include "ABC-parser/abc_parser.h"
 #include "memory.h"
+#include "sine_table.h"
 
 #define M_PI 3.14159265358979323846
 #define GAIN 4000
@@ -27,7 +28,19 @@
 struct bandpass_state {
     float low;   // Low-pass output
     float band;  // Band-pass output
+    float freq;  // frequency the coefficient below was computed for
+    float f;     // filter coefficient for that frequency
 };
+
+// sin(2 * pi * phase) for phase in [0, 1), from the 256-entry table with
+// linear interpolation (within ~1.6 dB SNR of sinf at TinyBit's output level)
+static inline float table_sinf(float phase) {
+    float pos  = phase * SINE_TABLE_SIZE;   // 0.0 .. 255.99
+    int   i    = (int)pos;                  // entry just below
+    float frac = pos - (float)i;            // how far towards the next entry (0..1)
+    float a    = sine_table[i];
+    return a + (sine_table[i + 1] - a) * frac;
+}
 
 // Channel state for playback - each channel can have multiple voices from ABC
 // Note storage is external (separate arrays for music vs SFX to save memory)
@@ -84,8 +97,12 @@ static uint32_t duration_ticks_to_samples(uint8_t ticks, uint16_t bpm) {
 // State-variable bandpass filter for pitched noise
 // Returns the bandpass output centered on the given frequency
 static float bandpass_filter(struct bandpass_state *state, float freq) {
-    // Calculate filter coefficient from frequency
-    float f = 2.0f * sinf((float)M_PI * freq / TB_AUDIO_SAMPLE_RATE);
+    // Filter coefficient only depends on the frequency: recompute it when the note changes
+    if (freq != state->freq) {
+        state->freq = freq;
+        state->f = 2.0f * sinf((float)M_PI * freq / TB_AUDIO_SAMPLE_RATE);
+    }
+    float f = state->f;
     float q = 1.0f / NOISE_FILTER_Q;
 
     // State-variable filter update
@@ -233,7 +250,7 @@ void process_audio() {
                                 sample += (channel->voices[v].phase[c] - 0.5f) * 0.4f; 
                                 break;
                             case SINE:
-                                sample += sinf(2.0f * (float)M_PI * channel->voices[v].phase[c]);
+                                sample += table_sinf(channel->voices[v].phase[c]);
                                 break;
                             case NOISE: {
                                 sample += bandpass_filter(&channel->voices[v].bp[c], freq);

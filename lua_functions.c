@@ -447,10 +447,10 @@ static void hsb_to_rgb(float h, float s, float b, int* r, int* g, int* bl) {
     b /= 255.0f;
 
     float c = b * s;
-    float hh = h / 60.0;
-    float rem = hh - (int)(hh / 2.0) * 2.0;
-    float diff = rem - 1.0;
-    float x = c * (1.0 - (diff < 0 ? -diff : diff));
+    float hh = h / 60.0f;
+    float rem = hh - (int)(hh / 2.0f) * 2.0f;
+    float diff = rem - 1.0f;
+    float x = c * (1.0f - (diff < 0 ? -diff : diff));
     float m = b - c;
 
     float rr, gg, bb;
@@ -461,9 +461,9 @@ static void hsb_to_rgb(float h, float s, float b, int* r, int* g, int* bl) {
     else if (h < 300) { rr = x; gg = 0; bb = c; }
     else              { rr = c; gg = 0; bb = x; }
 
-    *r = (int)((rr + m) * 255.0 + 0.5);
-    *g = (int)((gg + m) * 255.0 + 0.5);
-    *bl = (int)((bb + m) * 255.0 + 0.5);
+    *r = (int)((rr + m) * 255.0f + 0.5f);
+    *g = (int)((gg + m) * 255.0f + 0.5f);
+    *bl = (int)((bb + m) * 255.0f + 0.5f);
 }
 
 // Lua function: hsba(h, s, b, a) or hsba(0xHHSSBBAA) - convert HSB + alpha to RGBA4444
