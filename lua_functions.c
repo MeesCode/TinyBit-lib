@@ -30,6 +30,8 @@ static int lua_line(lua_State* L);
 static int lua_oval(lua_State* L);
 static int lua_pset(lua_State* L);
 static int lua_pget(lua_State* L);
+static int lua_sset(lua_State* L);
+static int lua_sget(lua_State* L);
 static int lua_btn(lua_State* L);
 static int lua_btnp(lua_State* L);
 static int lua_mycopy(lua_State* L);
@@ -43,11 +45,11 @@ static int lua_poly(lua_State* L);
 static int lua_music(lua_State* L);
 static int lua_sfx(lua_State* L);
 static int lua_sfx_active(lua_State* L);
-static int lua_rgba(lua_State* L);
 static int lua_alpha(lua_State* L);
 static int lua_rgb(lua_State* L);
 static int lua_hsb(lua_State* L);
-static int lua_hsba(lua_State* L);
+static int lua_torgb(lua_State* L);
+static int lua_tohsb(lua_State* L);
 static int lua_sleep(lua_State* L);
 
 // Named palette exposed to Lua as all-caps globals (RED, DARK_BLUE, ...).
@@ -65,7 +67,7 @@ static const struct palette_color palette_colors[] = {
     {"BROWN",       0xAB, 0x52, 0x36},
     {"DARK_GREY",   0x5F, 0x57, 0x4F},
     {"LIGHT_GREY",  0xC2, 0xC3, 0xC7},
-    {"WHITE",       0xFF, 0xF1, 0xE8},
+    {"WHITE",       0xFF, 0xFF, 0xFF},
     {"RED",         0xFF, 0x00, 0x4D},
     {"ORANGE",      0xFF, 0xA3, 0x00},
     {"YELLOW",      0xFF, 0xEC, 0x27},
@@ -186,16 +188,20 @@ void lua_setup(lua_State* L) {
     lua_setglobal(L, "pset");
     lua_pushcfunction(L, lua_pget);
     lua_setglobal(L, "pget");
-    lua_pushcfunction(L, lua_rgba);
-    lua_setglobal(L, "rgba");
+    lua_pushcfunction(L, lua_sset);
+    lua_setglobal(L, "sset");
+    lua_pushcfunction(L, lua_sget);
+    lua_setglobal(L, "sget");
     lua_pushcfunction(L, lua_alpha);
     lua_setglobal(L, "alpha");
     lua_pushcfunction(L, lua_rgb);
     lua_setglobal(L, "rgb");
     lua_pushcfunction(L, lua_hsb);
     lua_setglobal(L, "hsb");
-    lua_pushcfunction(L, lua_hsba);
-    lua_setglobal(L, "hsba");
+    lua_pushcfunction(L, lua_torgb);
+    lua_setglobal(L, "torgb");
+    lua_pushcfunction(L, lua_tohsb);
+    lua_setglobal(L, "tohsb");
     lua_pushcfunction(L, lua_sleep);
     lua_setglobal(L, "sleep");
 }
@@ -394,13 +400,26 @@ static void unpack_channels(lua_Integer hex, int count, int* out) {
     }
 }
 
-// Lua function: rgba(r, g, b, a) or rgba(0xRRGGBBAA) - pack into RGBA4444
-static int lua_rgba(lua_State* L) {
+// Lua function: torgb(c) - unpack into R G B A
+static int lua_torgb(lua_State* L) {
+    uint16_t color = (uint16_t)luaL_checkinteger(L, 1);
+    lua_pushinteger(L, ((color >> 4)  & 0x0F) * 17);  // R
+    lua_pushinteger(L, ( color        & 0x0F) * 17);  // G
+    lua_pushinteger(L, ((color >> 12) & 0x0F) * 17);  // B
+    lua_pushinteger(L, ((color >> 8)  & 0x0F) * 17);  // A
+    return 4;
+}
+
+// Lua function: rgb(r, g, b, [a]) or rgba(0xRRGGBBAA) - pack into RGBA4444
+static int lua_rgb(lua_State* L) {
     int c[4];
     int nargs = lua_gettop(L);
 
     if (nargs == 1) {
         unpack_channels(luaL_checkinteger(L, 1), 4, c);
+    } else if (nargs == 3) {
+        for (int i = 0; i < 3; i++) c[i] = (int)luaL_checknumber(L, i + 1) & 0xFF;
+        c[3] = 255;
     } else if (nargs == 4) {
         for (int i = 0; i < 4; i++) c[i] = (int)luaL_checknumber(L, i + 1) & 0xFF;
     } else {
@@ -408,23 +427,6 @@ static int lua_rgba(lua_State* L) {
     }
 
     lua_pushinteger(L, pack_color(c[0], c[1], c[2], c[3]));
-    return 1;
-}
-
-// Lua function: rgb(r, g, b) or rgb(0xRRGGBB) - pack into RGBA4444 with alpha=255
-static int lua_rgb(lua_State* L) {
-    int c[3];
-    int nargs = lua_gettop(L);
-
-    if (nargs == 1) {
-        unpack_channels(luaL_checkinteger(L, 1), 3, c);
-    } else if (nargs == 3) {
-        for (int i = 0; i < 3; i++) c[i] = (int)luaL_checknumber(L, i + 1) & 0xFF;
-    } else {
-        return 0;
-    }
-
-    lua_pushinteger(L, pack_color(c[0], c[1], c[2], 255));
     return 1;
 }
 
@@ -466,8 +468,27 @@ static void hsb_to_rgb(float h, float s, float b, int* r, int* g, int* bl) {
     *bl = (int)((bb + m) * 255.0f + 0.5f);
 }
 
-// Lua function: hsba(h, s, b, a) or hsba(0xHHSSBBAA) - convert HSB + alpha to RGBA4444
-static int lua_hsba(lua_State* L) {
+// Helper: convert RGB (0-255) to HSB (all 0-255), the inverse of hsb_to_rgb
+static void rgb_to_hsb(int r, int g, int bl, int* h, int* s, int* b) {
+    int max = r > g ? (r > bl ? r : bl) : (g > bl ? g : bl);
+    int min = r < g ? (r < bl ? r : bl) : (g < bl ? g : bl);
+    int delta = max - min;
+
+    float hue = 0.0f; // degrees, 0 for greys
+    if (delta > 0) {
+        if (max == r)      hue = 60.0f * (float)(g - bl) / delta;
+        else if (max == g) hue = 60.0f * ((float)(bl - r) / delta + 2.0f);
+        else               hue = 60.0f * ((float)(r - g) / delta + 4.0f);
+        if (hue < 0.0f) hue += 360.0f;
+    }
+
+    *h = (int)(hue * 255.0f / 360.0f + 0.5f);
+    *s = max > 0 ? (int)(delta * 255.0f / max + 0.5f) : 0;
+    *b = max;
+}
+
+// Lua function: hsb(h, s, b, [a]) or hsba(0xHHSSBBAA) - convert HSB + optional alpha to RGBA4444
+static int lua_hsb(lua_State* L) {
     float h, s, b;
     int a;
     int nargs = lua_gettop(L);
@@ -476,6 +497,11 @@ static int lua_hsba(lua_State* L) {
         int c[4];
         unpack_channels(luaL_checkinteger(L, 1), 4, c);
         h = c[0]; s = c[1]; b = c[2]; a = c[3];
+    } else if (nargs == 3) {
+        h = luaL_checknumber(L, 1);
+        s = luaL_checknumber(L, 2);
+        b = luaL_checknumber(L, 3);
+        a = 255;
     } else if (nargs == 4) {
         h = luaL_checknumber(L, 1);
         s = luaL_checknumber(L, 2);
@@ -491,27 +517,16 @@ static int lua_hsba(lua_State* L) {
     return 1;
 }
 
-// Lua function: hsb(h, s, b) or hsb(0xHHSSBB) - convert HSB to RGBA4444 with alpha=255
-static int lua_hsb(lua_State* L) {
-    float h, s, b;
-    int nargs = lua_gettop(L);
-
-    if (nargs == 1) {
-        int c[3];
-        unpack_channels(luaL_checkinteger(L, 1), 3, c);
-        h = c[0]; s = c[1]; b = c[2];
-    } else if (nargs == 3) {
-        h = luaL_checknumber(L, 1);
-        s = luaL_checknumber(L, 2);
-        b = luaL_checknumber(L, 3);
-    } else {
-        return 0;
-    }
-
-    int r, g, bl;
-    hsb_to_rgb(h, s, b, &r, &g, &bl);
-    lua_pushinteger(L, pack_color(r & 0xFF, g & 0xFF, bl & 0xFF, 255));
-    return 1;
+// Lua function: tohsb(c) - unpack an RGBA4444 color into h, s, b, a (all 0-255)
+static int lua_tohsb(lua_State* L) {
+    uint16_t color = (uint16_t)luaL_checkinteger(L, 1);
+    int h, s, b;
+    rgb_to_hsb(((color >> 4) & 0x0F) * 17, (color & 0x0F) * 17, ((color >> 12) & 0x0F) * 17, &h, &s, &b);
+    lua_pushinteger(L, h);
+    lua_pushinteger(L, s);
+    lua_pushinteger(L, b);
+    lua_pushinteger(L, ((color >> 8) & 0x0F) * 17);  // A
+    return 4;
 }
 
 // Lua function: pset(x, y, color) - set a pixel to a specific color
@@ -538,6 +553,34 @@ static int lua_pget(lua_State* L) {
     int y = (int)luaL_checknumber(L, 2);
 
     uint16_t color = pget(x, y);
+    lua_pushinteger(L, color);
+    return 1;
+}
+
+// Lua function: sset(x, y, color) - set a spritesheet pixel to a specific color
+static int lua_sset(lua_State* L) {
+    if (lua_gettop(L) != 3) {
+        return 0;
+    }
+
+    int x = (int)luaL_checknumber(L, 1);
+    int y = (int)luaL_checknumber(L, 2);
+    uint16_t color = (uint16_t)luaL_checkinteger(L, 3);
+
+    sset(x, y, color);
+    return 0;
+}
+
+// Lua function: sget(x, y) - get the color of a pixel as RGBA4444 from the spritesheet
+static int lua_sget(lua_State* L) {
+    if (lua_gettop(L) != 2) {
+        return 0;
+    }
+
+    int x = (int)luaL_checknumber(L, 1);
+    int y = (int)luaL_checknumber(L, 2);
+
+    uint16_t color = sget(x, y);
     lua_pushinteger(L, color);
     return 1;
 }

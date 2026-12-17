@@ -340,6 +340,24 @@ uint16_t pget(int x, int y) {
     return display[y * TB_SCREEN_WIDTH + x];
 }
 
+// Set a spritesheet pixel at specified coordinates to a specific color
+void sset(int x, int y, uint16_t color) {
+    if (x < 0 || x >= TB_SCREEN_WIDTH || y < 0 || y >= TB_SCREEN_HEIGHT) {
+        return;
+    }
+    uint16_t* display = tinybit_memory->spritesheet;
+    display[y * TB_SCREEN_WIDTH + x] = color;
+}
+
+// Get the color of a pixel at specified coordinates from the spritesheet
+uint16_t sget(int x, int y) {
+    if (x < 0 || x >= TB_SCREEN_WIDTH || y < 0 || y >= TB_SCREEN_HEIGHT) {
+        return 0;
+    }
+    uint16_t* display = tinybit_memory->spritesheet;
+    return display[y * TB_SCREEN_WIDTH + x];
+}
+
 // Draw a line between two points using Bresenham's algorithm
 void draw_line(int x1, int y1, int x2, int y2) {
     if (strokeWidth <= 0) return;

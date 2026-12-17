@@ -36,6 +36,8 @@ void set_fill(uint16_t color);
 void draw_pixel(int x, int y);
 void pset(int x, int y, uint16_t color);
 uint16_t pget(int x, int y);
+void sset(int x, int y, uint16_t color);
+uint16_t sget(int x, int y);
 void draw_line(int x1, int y1, int x2, int y2);
 void draw_cls();
 #define MAX_POLYGON_POINTS 32
